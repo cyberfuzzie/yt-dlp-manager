@@ -39,7 +39,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     implementation("commons-io:commons-io:2.22.0")
     testImplementation("io.ktor:ktor-server-test-host:3.6.2")
-    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5:2.4.21")
+    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5:2.5.0")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
 }
 
