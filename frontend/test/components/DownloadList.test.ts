@@ -63,6 +63,19 @@ describe('DownloadList', () => {
 		expect(onCancel).toHaveBeenCalledWith('id-1');
 	});
 
+	it('forwards retry events from items', async () => {
+		const onRetry = vi.fn();
+		render(DownloadList, {
+			props: {
+				downloads: [makeDownload({ status: 'FAILED', errorMessage: 'boom' })],
+				onCancel: vi.fn(),
+				onRetry,
+			},
+		});
+		await fireEvent.click(screen.getByLabelText('Download erneut versuchen'));
+		expect(onRetry).toHaveBeenCalledWith('id-1');
+	});
+
 	it('colours the filter pills via the status map', () => {
 		render(DownloadList, {
 			props: { downloads: [makeDownload({ status: 'FAILED' })], onCancel: vi.fn() },
