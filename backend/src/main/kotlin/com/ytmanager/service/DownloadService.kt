@@ -114,7 +114,9 @@ class DownloadService(
                     val inputStream = process.inputStream.bufferedReader()
                     while (true) {
                         val line = inputStream.readLine() ?: break
-                        output.append(line).append("\n")
+                        if (!isProgressLine(line)) {
+                            output.append(line).append("\n")
+                        }
                         parseProgress(line, id)
                     }
                     val exitCode = process.waitFor()
@@ -123,7 +125,7 @@ class DownloadService(
                         val filename = extractFilename(output.toString()) ?: "unknown"
                         updateStatus(id, DownloadStatus.COMPLETED, filename = filename, completedAt = Instant.now(), progress = 100.0)
                     } else {
-                        updateStatus(id, DownloadStatus.FAILED, errorMessage = formatFailureMessage(exitCode, output.toString()), completedAt = Instant.now())
+                        updateStatus(id, DownloadStatus.FAILED, errorMessage = formatFailureMessage(exitCode, output), completedAt = Instant.now())
                     }
                 } catch (e: Exception) {
                     activeProcesses.remove(id)
@@ -170,6 +172,9 @@ class DownloadService(
         return command
     }
 
+    private fun isProgressLine(line: String): Boolean =
+        line.startsWith(PROGRESS_PREFIX) || (line.contains("[download]") && line.contains("%"))
+
     private fun parseProgress(line: String, downloadId: String) {
         if (line.startsWith(PROGRESS_PREFIX)) {
             val parts = line.substringAfter(PROGRESS_PREFIX).split("|")
@@ -179,7 +184,7 @@ class DownloadService(
                 val eta = parts[2].trim().takeUnless { it.isBlank() || it == "N/A" }
                 updateProgress(downloadId, progress, speed, eta)
             }
-        } else if (line.contains("[download]") && line.contains("%")) {
+        } else if (isProgressLine(line)) {
             val percentMatch = """(\d+\.?\d*)%""".toRegex().find(line)
             percentMatch?.groupValues?.get(1)?.toDoubleOrNull()?.let { progress ->
                 val speedMatch = """at\s+([\d.]+\w?/s)""".toRegex().find(line)
@@ -329,31 +334,66 @@ class DownloadService(
     fun getConfig(): String = baseDirectory
 
     /**
-     * Builds a failure message from the tail of yt-dlp's output. Keeps whole lines instead of
-     * slicing characters so the beginning of the reported log is not cut mid-word, and bounds
-     * both the line count and the total size.
+     * Builds a failure message from the tail of yt-dlp's output. Progress lines are ignored,
+     * whole lines are kept where possible, and truncation is marked explicitly. Both the line
+     * count and the total size are bounded; when a single line is too long its head and tail
+     * are kept so the leading `ERROR:` context is not lost.
      */
-    internal fun formatFailureMessage(exitCode: Int, output: String): String {
-        val lines = output.lines()
-            .map { it.trimEnd() }
-            .filter { it.isNotBlank() }
-            .takeLast(MAX_ERROR_LINES)
-            .toMutableList()
-
-        var body = lines.joinToString("\n")
-        while (lines.size > 1 && body.length > MAX_ERROR_CHARS) {
-            lines.removeAt(0)
-            body = lines.joinToString("\n")
+    internal fun formatFailureMessage(exitCode: Int, output: CharSequence): String {
+        val tail = ArrayDeque<String>()
+        var omitted = false
+        for (raw in output.lineSequence()) {
+            val line = raw.trimEnd()
+            if (line.isBlank() || isProgressLine(line)) continue
+            if (tail.size == MAX_ERROR_LINES) {
+                tail.removeFirst()
+                omitted = true
+            }
+            tail.addLast(line)
         }
+
+        val header = "yt-dlp exited with code $exitCode"
+        if (tail.isEmpty()) return header
+
+        val omissionNote = "… (earlier output omitted)"
+        var body = tail.joinToString("\n")
+        while (tail.size > 1 && body.length + (if (omitted) omissionNote.length + 1 else 0) > MAX_ERROR_CHARS) {
+            tail.removeFirst()
+            omitted = true
+            body = tail.joinToString("\n")
+        }
+        if (omitted) body = "$omissionNote\n$body"
         if (body.length > MAX_ERROR_CHARS) {
-            body = body.takeLast(MAX_ERROR_CHARS)
+            body = truncateMiddle(body, MAX_ERROR_CHARS)
         }
 
-        return if (body.isEmpty()) {
-            "yt-dlp exited with code $exitCode"
-        } else {
-            "yt-dlp exited with code $exitCode:\n$body"
+        return "$header:\n$body"
+    }
+
+    private fun truncateMiddle(text: String, maxChars: Int): String {
+        val marker = " … (truncated) … "
+        if (text.length <= maxChars) return text
+        val budget = maxChars - marker.length
+        if (budget <= 0) return text.take(maxChars)
+        val headBudget = budget / 2
+        val tailBudget = budget - headBudget
+        return safeHead(text, headBudget) + marker + safeTail(text, tailBudget)
+    }
+
+    private fun safeHead(text: String, maxChars: Int): String {
+        var end = maxChars.coerceIn(0, text.length)
+        if (end > 0 && end < text.length && text[end - 1].isHighSurrogate() && text[end].isLowSurrogate()) {
+            end -= 1
         }
+        return text.substring(0, end)
+    }
+
+    private fun safeTail(text: String, maxChars: Int): String {
+        var start = (text.length - maxChars).coerceAtLeast(0)
+        if (start > 0 && start < text.length && text[start].isLowSurrogate() && text[start - 1].isHighSurrogate()) {
+            start += 1
+        }
+        return text.substring(start)
     }
 
     private fun extractFilename(output: String): String? {

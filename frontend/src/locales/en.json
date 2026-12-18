@@ -53,7 +53,8 @@
     "downloadItem.startedLabel": "Started:",
     "downloadItem.completedLabel": "Completed:",
     "downloadItem.cancel": "Cancel download",
-    "downloadItem.copyUrl": "Copy URL",
+    "downloadItem.copyError": "Copy error output",
+    "downloadItem.errorOutput": "Error output",
 
     "downloadList.empty": "No downloads yet",
     "downloadList.emptyHint": "Add a new download using the form above",

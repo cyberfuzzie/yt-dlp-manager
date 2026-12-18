@@ -29,8 +29,10 @@
         return '#22c55e';
     }
     
-    function copyUrl() {
-        navigator.clipboard.writeText(download.url);
+    function copyError() {
+        if (download.errorMessage) {
+            navigator.clipboard.writeText(download.errorMessage);
+        }
     }
     
     $: relativeTime = formatRelativeTime(download.createdAt, $getT);
@@ -116,8 +118,19 @@
     {:else if download.status === 'FAILED' && download.errorMessage}
         <div class="error-info">
             <span class="error-icon">⚠</span>
-            <span class="error-text">{download.errorMessage}</span>
-            <button class="btn-copy" on:click={copyUrl} title={$getT('downloadItem.copyUrl')}>📋</button>
+            <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+            <span
+                class="error-text"
+                tabindex="0"
+                role="region"
+                aria-label={$getT('downloadItem.errorOutput')}
+            >{download.errorMessage}</span>
+            <button
+                class="btn-copy"
+                on:click={copyError}
+                aria-label={$getT('downloadItem.copyError')}
+                title={$getT('downloadItem.copyError')}
+            >📋</button>
         </div>
     {/if}
     

@@ -148,7 +148,7 @@ describe('DownloadItem', () => {
 		expect(screen.queryByText(/📄/)).not.toBeInTheDocument();
 	});
 
-	it('shows the error message and copies the URL', async () => {
+	it('shows the error message and copies the error output', async () => {
 		const writeText = stubClipboard();
 		renderItem(
 			makeDownload({
@@ -158,8 +158,8 @@ describe('DownloadItem', () => {
 			})
 		);
 		expect(screen.getByText('Unsupported URL')).toBeInTheDocument();
-		await fireEvent.click(screen.getByTitle('URL kopieren'));
-		expect(writeText).toHaveBeenCalledWith('https://example.com/failed');
+		await fireEvent.click(screen.getByTitle('Fehlerausgabe kopieren'));
+		expect(writeText).toHaveBeenCalledWith('Unsupported URL');
 	});
 
 	it('renders a failed download without an error message without a body', () => {
@@ -167,15 +167,17 @@ describe('DownloadItem', () => {
 		expect(screen.queryByText('⚠')).not.toBeInTheDocument();
 	});
 
-	it('renders multiline error output in full', () => {
+	it('renders multiline error output in full inside a focusable scrollable region', () => {
 		renderItem(
 			makeDownload({
 				status: 'FAILED',
 				errorMessage: 'yt-dlp exited with code 1:\nERROR: boom\nline 2',
 			})
 		);
-		const errorText = document.querySelector('.error-text');
-		expect(errorText?.textContent).toBe('yt-dlp exited with code 1:\nERROR: boom\nline 2');
+		const errorText = screen.getByRole('region', { name: 'Fehlerausgabe' });
+		expect(errorText).toHaveClass('error-text');
+		expect(errorText.textContent).toBe('yt-dlp exited with code 1:\nERROR: boom\nline 2');
+		expect(errorText).toHaveAttribute('tabindex', '0');
 	});
 
 	it('renders cancelled downloads without action buttons', () => {
