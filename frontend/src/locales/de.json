@@ -55,6 +55,8 @@
     "downloadItem.cancel": "Download abbrechen",
     "downloadItem.retry": "Download erneut versuchen",
     "downloadItem.copyUrl": "URL kopieren",
+    "downloadItem.copyError": "Fehlerausgabe kopieren",
+    "downloadItem.errorOutput": "Fehlerausgabe",
 
     "downloadList.empty": "Keine Downloads vorhanden",
     "downloadList.emptyHint": "Füge oben einen neuen Download hinzu",

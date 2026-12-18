@@ -152,7 +152,7 @@ describe('DownloadItem', () => {
 		expect(screen.queryByText(/📄/)).not.toBeInTheDocument();
 	});
 
-	it('shows the error message and copies the URL', async () => {
+	it('shows the error message and copies the error output', async () => {
 		const writeText = stubClipboard();
 		renderItem(
 			makeDownload({
@@ -162,13 +162,38 @@ describe('DownloadItem', () => {
 			})
 		);
 		expect(screen.getByText('Unsupported URL')).toBeInTheDocument();
+		await fireEvent.click(screen.getByTitle('Fehlerausgabe kopieren'));
+		expect(writeText).toHaveBeenCalledWith('Unsupported URL');
+	});
+
+	it('copies the URL from the details panel', async () => {
+		const writeText = stubClipboard();
+		renderItem(makeDownload({ url: 'https://example.com/full-url' }));
+		await fireEvent.click(screen.getByLabelText('Details anzeigen'));
 		await fireEvent.click(screen.getByTitle('URL kopieren'));
-		expect(writeText).toHaveBeenCalledWith('https://example.com/failed');
+		expect(writeText).toHaveBeenCalledWith('https://example.com/full-url');
 	});
 
 	it('renders a failed download without an error message without a body', () => {
 		renderItem(makeDownload({ status: 'FAILED', errorMessage: null }));
 		expect(screen.queryByText('⚠')).not.toBeInTheDocument();
+	});
+
+	it('renders multiline error output in full inside a focusable scrollable region', () => {
+		renderItem(
+			makeDownload({
+				status: 'FAILED',
+				errorMessage: 'yt-dlp exited with code 1:\nERROR: boom\nline 2',
+			})
+		);
+		const errorText = screen.getByRole('region', { name: 'Fehlerausgabe: example.com' });
+		expect(errorText).toHaveClass('error-text');
+		expect(errorText.textContent).toBe('yt-dlp exited with code 1:\nERROR: boom\nline 2');
+		expect(errorText).toHaveAttribute('tabindex', '0');
+		const style = getComputedStyle(errorText);
+		expect(style.whiteSpace).toBe('pre-wrap');
+		expect(style.overflowY).toBe('auto');
+		expect(['12rem', '192px']).toContain(style.maxHeight);
 	});
 
 	it('renders cancelled downloads without action buttons', () => {

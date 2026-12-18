@@ -47,6 +47,12 @@
         navigator.clipboard.writeText(download.url);
     }
     
+    function copyError() {
+        if (download.errorMessage) {
+            navigator.clipboard.writeText(download.errorMessage);
+        }
+    }
+    
     $: relativeTime = formatRelativeTime(download.createdAt, $getT);
 
     // Locale-aware date formatting — re-computed when locale or dates change.
@@ -141,8 +147,19 @@
     {:else if download.status === 'FAILED' && download.errorMessage}
         <div class="error-info">
             <span class="error-icon">⚠</span>
-            <span class="error-text">{download.errorMessage}</span>
-            <button class="btn-copy" on:click={copyUrl} title={$getT('downloadItem.copyUrl')}>📋</button>
+            <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+            <span
+                class="error-text"
+                tabindex="0"
+                role="region"
+                aria-label={`${$getT('downloadItem.errorOutput')}: ${extractDomain(download.url)}`}
+            >{download.errorMessage}</span>
+            <button
+                class="btn-copy"
+                on:click={copyError}
+                aria-label={$getT('downloadItem.copyError')}
+                title={$getT('downloadItem.copyError')}
+            >📋</button>
         </div>
     {/if}
     
@@ -155,6 +172,12 @@
             <div class="detail-row">
                 <span class="detail-label">{$getT('downloadItem.urlLabel')}</span>
                 <span class="detail-value url" title={download.url}>{download.url}</span>
+                <button
+                    class="btn-copy"
+                    on:click={copyUrl}
+                    aria-label={$getT('downloadItem.copyUrl')}
+                    title={$getT('downloadItem.copyUrl')}
+                >📋</button>
             </div>
             {#if download.targetDirectory}
                 <div class="detail-row">
@@ -371,7 +394,7 @@
     
     .error-info {
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         gap: 0.5rem;
         padding: 0.75rem;
         background: color-mix(in srgb, var(--error) 10%, var(--bg-tertiary));
@@ -382,16 +405,22 @@
     
     .error-icon {
         flex-shrink: 0;
+        margin-top: 0.125rem;
     }
     
     .error-text {
         flex: 1;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        min-width: 0;
+        font-family: monospace;
+        font-size: 0.8125rem;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        max-height: 12rem;
+        overflow-y: auto;
     }
     
     .btn-copy {
+        flex-shrink: 0;
         padding: 0.25rem 0.5rem;
         background: var(--bg-secondary);
         border: 1px solid var(--border);

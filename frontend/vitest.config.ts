@@ -9,6 +9,7 @@ export default defineConfig({
 	plugins: [svelte({ preprocess: vitePreprocess() }), svelteTesting()],
 	test: {
 		environment: 'jsdom',
+		css: true,
 		// Pin the timezone so date-formatting assertions are deterministic across machines/CI.
 		env: { TZ: 'UTC' },
 		setupFiles: ['./test/setup.ts'],

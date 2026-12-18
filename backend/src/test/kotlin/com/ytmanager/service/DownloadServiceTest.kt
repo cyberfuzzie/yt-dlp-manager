@@ -299,13 +299,172 @@ class DownloadServiceTest {
     }
 
     @Test
+    fun `a destination containing a percent sign is not mistaken for a progress line`() = runBlocking<Unit> {
+        val script = fakeYtDlp(
+            tempDir,
+            """
+            echo '[download]  50.0% of 10MiB at 1.5K/s ETA 00:05'
+            echo '[download] Destination: ${tempDir.absolutePath}/50% off.mp4'
+            exit 0
+            """.trimIndent(),
+        )
+        val service = service(script)
+        val download = service.addDownload(DownloadRequest(url = "https://example.com/v"))
+
+        val completed = awaitStatus(service, download.id) { it == DownloadStatus.COMPLETED }
+        assertEquals("${tempDir.absolutePath}/50% off.mp4", completed.filename)
+    }
+
+    @Test
     fun `a failing run is reported as failed with the output`() = runBlocking {
         val script = fakeYtDlp(tempDir, "echo 'ERROR: something went wrong'\nexit 3")
         val service = service(script)
         val download = service.addDownload(DownloadRequest(url = "https://example.com/v"))
 
         val failed = awaitStatus(service, download.id) { it == DownloadStatus.FAILED }
-        assertEquals("yt-dlp exited with code 3: ERROR: something went wrong\n", failed.errorMessage)
+        assertEquals("yt-dlp exited with code 3:\nERROR: something went wrong", failed.errorMessage)
+    }
+
+    @Test
+    fun `a failing run keeps the last 50 output lines`() = runBlocking {
+        val script = fakeYtDlp(
+            tempDir,
+            """
+            i=1
+            while [ ${'$'}i -le 60 ]; do
+              printf 'line-%02d\n' "${'$'}i"
+              i=${'$'}((i + 1))
+            done
+            exit 1
+            """.trimIndent(),
+        )
+        val service = service(script)
+        val download = service.addDownload(DownloadRequest(url = "https://example.com/v"))
+
+        val failed = awaitStatus(service, download.id) { it == DownloadStatus.FAILED }
+        val message = assertNotNull(failed.errorMessage)
+        assertTrue(message.startsWith("yt-dlp exited with code 1:\n… (earlier output omitted)\n"))
+        assertTrue(message.contains("line-11"))
+        assertTrue(message.contains("line-60"))
+        assertFalse(message.contains("line-10"))
+        assertEquals(50, message.lines().count { it.startsWith("line-") })
+    }
+
+    @Test
+    fun `a failing run caps very long output and keeps its end`() = runBlocking {
+        val script = fakeYtDlp(
+            tempDir,
+            """
+            i=1
+            while [ ${'$'}i -le 100 ]; do
+              printf 'line-%03d-%s\n' "${'$'}i" "${'$'}(printf '%090s' '' | tr ' ' 'x')"
+              i=${'$'}((i + 1))
+            done
+            exit 1
+            """.trimIndent(),
+        )
+        val service = service(script)
+        val download = service.addDownload(DownloadRequest(url = "https://example.com/v"))
+
+        val failed = awaitStatus(service, download.id) { it == DownloadStatus.FAILED }
+        val message = assertNotNull(failed.errorMessage)
+        assertTrue(message.contains("line-062-"))
+        assertTrue(message.contains("line-100-"))
+        assertFalse(message.contains("line-061-"))
+        assertTrue(message.contains("… (earlier output omitted)"))
+        assertTrue(message.length <= "yt-dlp exited with code 1:\n".length + DownloadService.MAX_ERROR_CHARS)
+    }
+
+    @Test
+    fun `a single overlong output line keeps its head and tail`() = runBlocking {
+        val script = fakeYtDlp(
+            tempDir,
+            "printf 'BEGIN'; printf '%05000s' '' | tr ' ' 'y'; printf 'END\\n'; exit 1",
+        )
+        val service = service(script)
+        val download = service.addDownload(DownloadRequest(url = "https://example.com/v"))
+
+        val failed = awaitStatus(service, download.id) { it == DownloadStatus.FAILED }
+        val message = assertNotNull(failed.errorMessage)
+        assertTrue(message.contains("BEGIN"))
+        assertTrue(message.endsWith("END"))
+        assertTrue(message.contains("… (truncated) …"))
+        assertTrue(message.length <= "yt-dlp exited with code 1:\n".length + DownloadService.MAX_ERROR_CHARS)
+    }
+
+    @Test
+    fun `a failing run without output reports only the exit code`() = runBlocking {
+        val script = fakeYtDlp(tempDir, "exit 2")
+        val service = service(script)
+        val download = service.addDownload(DownloadRequest(url = "https://example.com/v"))
+
+        val failed = awaitStatus(service, download.id) { it == DownloadStatus.FAILED }
+        assertEquals("yt-dlp exited with code 2", failed.errorMessage)
+    }
+
+    @Test
+    fun `a failing run excludes progress lines from the error message`() = runBlocking {
+        val script = fakeYtDlp(
+            tempDir,
+            "echo 'ytm-progress: 10.0%|1MiB/s|00:30'\necho '[download]  50.0% of 10MiB at 1.5K/s ETA 00:05'\necho 'ERROR: boom'\nexit 1",
+        )
+        val service = service(script)
+        val download = service.addDownload(DownloadRequest(url = "https://example.com/v"))
+
+        val failed = awaitStatus(service, download.id) { it == DownloadStatus.FAILED }
+        assertEquals("yt-dlp exited with code 1:\nERROR: boom", failed.errorMessage)
+    }
+
+    @Test
+    fun `formatFailureMessage ignores blank and progress lines`() {
+        val output = buildString {
+            append("ytm-progress: 10.0%|1MiB/s|00:30\n")
+            append("[download]  50.0% of 10MiB at 1.5K/s ETA 00:05\n")
+            append("\n")
+            append("WARNING: something\n")
+            append("  \n")
+            append("ERROR: boom\r\n")
+        }
+        assertEquals(
+            "yt-dlp exited with code 1:\nWARNING: something\nERROR: boom",
+            service().formatFailureMessage(1, output),
+        )
+    }
+
+    @Test
+    fun `formatFailureMessage returns only the header for progress-only output`() {
+        val output = "ytm-progress: 10.0%|1MiB/s|00:30\n[download]  50.0% of 10MiB at 1.5K/s ETA 00:05\n\n"
+        assertEquals("yt-dlp exited with code 1", service().formatFailureMessage(1, output))
+    }
+
+    @Test
+    fun `formatFailureMessage keeps a line of exactly the maximum length intact`() {
+        val line = "x".repeat(DownloadService.MAX_ERROR_CHARS)
+        val message = service().formatFailureMessage(1, line)
+        assertEquals("yt-dlp exited with code 1:\n$line", message)
+        assertFalse(message.contains("truncated"))
+    }
+
+    @Test
+    fun `formatFailureMessage truncates overlong unicode without splitting surrogate pairs`() {
+        val output = "START" + "😀".repeat(2500) + "END"
+        val message = service().formatFailureMessage(1, output)
+        assertTrue(message.contains("START"))
+        assertTrue(message.endsWith("END"))
+        assertTrue(message.contains("… (truncated) …"))
+        assertTrue(message.length <= "yt-dlp exited with code 1:\n".length + DownloadService.MAX_ERROR_CHARS)
+
+        var i = 0
+        while (i < message.length) {
+            val c = message[i]
+            if (c.isHighSurrogate()) {
+                assertTrue(i + 1 < message.length && message[i + 1].isLowSurrogate(), "unpaired high surrogate at $i")
+                i += 2
+            } else {
+                assertFalse(c.isLowSurrogate(), "unpaired low surrogate at $i")
+                i += 1
+            }
+        }
     }
 
     @Test
