@@ -29,6 +29,8 @@
         isRetrying = true;
         try {
             await onRetry(download.id);
+        } catch {
+            // The parent surfaces retry errors; the button must always be re-enabled.
         } finally {
             isRetrying = false;
         }

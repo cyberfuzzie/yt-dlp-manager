@@ -44,6 +44,7 @@ beforeEach(() => {
 	});
 	apiMock.getConfig.mockReset();
 	apiMock.getDownloads.mockReset();
+	apiMock.getDownload.mockReset();
 	apiMock.addDownload.mockReset();
 	apiMock.cancelDownload.mockReset();
 	apiMock.retryDownload.mockReset();
@@ -404,12 +405,13 @@ describe('page', () => {
 		alertMock.mockRestore();
 	});
 
-	it('retries a failed download through the API', async () => {
+	it('retries a failed download through the API and reconciles its state', async () => {
 		apiMock.getConfig.mockResolvedValue({ baseDirectory: '' });
 		apiMock.getDownloads.mockResolvedValue([
 			makeDownload({ id: 'd1', status: 'FAILED', errorMessage: 'boom' }),
 		]);
 		apiMock.retryDownload.mockResolvedValue({ id: 'd1', message: 'Download restarted' });
+		apiMock.getDownload.mockResolvedValue(makeDownload({ id: 'd1', status: 'PENDING' }));
 		const alertMock = vi.spyOn(window, 'alert').mockImplementation(() => {});
 
 		render(Page);
@@ -417,8 +419,60 @@ describe('page', () => {
 
 		await fireEvent.click(screen.getByLabelText('Download erneut versuchen'));
 		await waitFor(() => expect(apiMock.retryDownload).toHaveBeenCalledWith('d1'));
+		await waitFor(() =>
+			expect(screen.queryByLabelText('Download erneut versuchen')).not.toBeInTheDocument()
+		);
+		expect(screen.queryByText('boom')).not.toBeInTheDocument();
 		expect(alertMock).not.toHaveBeenCalled();
 		alertMock.mockRestore();
+	});
+
+	it('falls back to a local pending state when refreshing after a retry fails', async () => {
+		apiMock.getConfig.mockResolvedValue({ baseDirectory: '' });
+		apiMock.getDownloads.mockResolvedValue([
+			makeDownload({ id: 'd1', status: 'FAILED', errorMessage: 'boom' }),
+		]);
+		apiMock.retryDownload.mockResolvedValue({ id: 'd1', message: 'Download restarted' });
+		apiMock.getDownload.mockRejectedValue(new Error('offline'));
+		const consoleMock = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const alertMock = vi.spyOn(window, 'alert').mockImplementation(() => {});
+
+		render(Page);
+		await waitFor(() => expect(screen.getByText('Downloads (1)')).toBeInTheDocument());
+
+		await fireEvent.click(screen.getByLabelText('Download erneut versuchen'));
+		await waitFor(() =>
+			expect(screen.queryByLabelText('Download erneut versuchen')).not.toBeInTheDocument()
+		);
+		expect(screen.queryByText('boom')).not.toBeInTheDocument();
+		expect(alertMock).not.toHaveBeenCalled();
+		consoleMock.mockRestore();
+		alertMock.mockRestore();
+	});
+
+	it('does not overwrite a newer socket update with the retry reconciliation', async () => {
+		let resolveRefresh!: (value: DownloadInfo) => void;
+		const refresh = new Promise<DownloadInfo>(resolve => { resolveRefresh = resolve; });
+		apiMock.getConfig.mockResolvedValue({ baseDirectory: '' });
+		apiMock.getDownloads.mockResolvedValue([
+			makeDownload({ id: 'd1', status: 'FAILED', errorMessage: 'boom' }),
+		]);
+		apiMock.retryDownload.mockResolvedValue({ id: 'd1', message: 'Download restarted' });
+		apiMock.getDownload.mockReturnValue(refresh);
+
+		render(Page);
+		await waitFor(() => expect(screen.getByText('Downloads (1)')).toBeInTheDocument());
+
+		await fireEvent.click(screen.getByLabelText('Download erneut versuchen'));
+		await waitFor(() => expect(apiMock.getDownload).toHaveBeenCalledWith('d1'));
+
+		onDownloadMessage?.(makeDownload({ id: 'd1', status: 'DOWNLOADING', progress: 40 }));
+		await waitFor(() => expect(screen.getByText('40.0%')).toBeInTheDocument());
+
+		resolveRefresh(makeDownload({ id: 'd1', status: 'PENDING' }));
+		await Promise.resolve();
+		await Promise.resolve();
+		expect(screen.getByText('40.0%')).toBeInTheDocument();
 	});
 
 	it('alerts when retrying fails', async () => {

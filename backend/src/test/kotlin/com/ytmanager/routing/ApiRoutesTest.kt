@@ -144,7 +144,21 @@ class ApiRoutesTest {
 
     @Test
     fun `retrying a failed download restarts it`() = testApplication {
-        val script = fakeYtDlp(tempDir, "echo 'ERROR: boom'\nexit 1")
+        val script = fakeYtDlp(
+            tempDir,
+            """
+            count=0
+            if [ -f attempt ]; then count=${'$'}(cat attempt); fi
+            count=${'$'}((count + 1))
+            echo "${'$'}count" > attempt
+            if [ "${'$'}count" -eq 1 ]; then
+              echo 'ERROR: boom'
+              exit 1
+            fi
+            echo '[download] Destination: out.mp4'
+            exit 0
+            """.trimIndent(),
+        )
         installRoutes(newService(script))
 
         val id = createDownload()
@@ -159,6 +173,15 @@ class ApiRoutesTest {
         val response = client.post("/api/downloads/$id/retry")
         assertEquals(HttpStatusCode.OK, response.status)
         assertTrue(response.bodyAsText().contains("Download restarted"))
+
+        var completed = false
+        val retryDeadline = System.currentTimeMillis() + 10_000
+        while (!completed && System.currentTimeMillis() < retryDeadline) {
+            completed = client.get("/api/downloads/$id").bodyAsText().contains("\"COMPLETED\"")
+            if (!completed) delay(20)
+        }
+        assertTrue(completed, "expected the retried download to run again and complete")
+        assertEquals("2", File(tempDir, "attempt").readText().trim())
     }
 
     @Test

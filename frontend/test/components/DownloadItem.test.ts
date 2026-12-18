@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DownloadItem from '#lib/components/DownloadItem.svelte';
 import { setLocale } from '#lib/i18n.ts';
@@ -178,6 +178,7 @@ describe('DownloadItem', () => {
 	});
 
 	it('retries a failed download and disables the button while pending', async () => {
+		vi.useRealTimers();
 		let resolveRetry: (() => void) | undefined = undefined;
 		const onRetry = vi.fn().mockImplementation(
 			() => new Promise<void>(resolve => { resolveRetry = resolve; }),
@@ -187,9 +188,23 @@ describe('DownloadItem', () => {
 		const button = screen.getByLabelText('Download erneut versuchen');
 		await fireEvent.click(button);
 		expect(button).toBeDisabled();
+		// A second click while the first request is in flight is ignored.
+		await fireEvent.click(button);
+		expect(onRetry).toHaveBeenCalledTimes(1);
+		expect(onRetry).toHaveBeenCalledWith('id-1');
 
 		(resolveRetry as unknown as () => void)();
-		expect(onRetry).toHaveBeenCalledWith('id-1');
+		await waitFor(() => expect(button).not.toBeDisabled());
+	});
+
+	it('re-enables the retry button when the retry request fails', async () => {
+		vi.useRealTimers();
+		const onRetry = vi.fn().mockRejectedValue(new Error('nope'));
+		renderItem(makeDownload({ status: 'FAILED', errorMessage: 'boom' }), vi.fn(), onRetry);
+
+		const button = screen.getByLabelText('Download erneut versuchen');
+		await fireEvent.click(button);
+		await waitFor(() => expect(button).not.toBeDisabled());
 	});
 
 	it('does not show a retry button for downloads that did not fail', () => {

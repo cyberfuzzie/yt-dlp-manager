@@ -94,14 +94,16 @@ class DownloadService(
                     completedAt = null,
                 )
                 retried = updated
+                try {
+                    updateChannel.trySend(updated)
+                } catch (e: Exception) {
+                    // Channel full or closed, ignore
+                }
                 updated
             }
         }
 
-        return retried?.also {
-            updateChannel.send(it.copy())
-            enqueue(it)
-        }
+        return retried?.also { enqueue(it) }
     }
 
     private suspend fun enqueue(download: DownloadInfo) {
@@ -194,14 +196,14 @@ class DownloadService(
         command.add("--progress-template")
         command.add("download:ytm-progress:%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s")
 
-        // Explicit retry policy: transient network/HTTP failures are retried before a download
-        // is reported as failed. These match yt-dlp's defaults but keep the behavior stable.
+        // Increased retry budget over yt-dlp's defaults (10/10/3) so transient network and
+        // extractor errors are retried before a download is reported as failed.
         command.add("--retries")
-        command.add("10")
+        command.add("20")
         command.add("--fragment-retries")
-        command.add("10")
+        command.add("20")
         command.add("--extractor-retries")
-        command.add("3")
+        command.add("5")
 
         command.add(download.url)
 

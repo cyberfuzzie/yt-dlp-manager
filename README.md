@@ -167,7 +167,7 @@ The `DownloadService` builds yt-dlp commands dynamically:
 - `--output` is configurable — the user can choose from presets ("Default", "Video ID + Title", "Date + Title") or enter a free-text yt-dlp output template
 - `%(ext)s` is appended automatically when a custom pattern omits it, because yt-dlp requires the placeholder
 - progress parsing via `--progress-template`
-- retry policy via `--retries 10`, `--fragment-retries 10` and `--extractor-retries 3`
+- retry policy via `--retries 20`, `--fragment-retries 20` and `--extractor-retries 5` (above yt-dlp's defaults)
 - format/quality options are passed through
 
 ## CI/CD
