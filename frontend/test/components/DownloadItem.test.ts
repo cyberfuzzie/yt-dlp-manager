@@ -167,6 +167,17 @@ describe('DownloadItem', () => {
 		expect(screen.queryByText('⚠')).not.toBeInTheDocument();
 	});
 
+	it('renders multiline error output in full', () => {
+		renderItem(
+			makeDownload({
+				status: 'FAILED',
+				errorMessage: 'yt-dlp exited with code 1:\nERROR: boom\nline 2',
+			})
+		);
+		const errorText = document.querySelector('.error-text');
+		expect(errorText?.textContent).toBe('yt-dlp exited with code 1:\nERROR: boom\nline 2');
+	});
+
 	it('renders cancelled downloads without action buttons', () => {
 		renderItem(makeDownload({ status: 'CANCELLED' }));
 		expect(screen.queryByLabelText('Download abbrechen')).not.toBeInTheDocument();

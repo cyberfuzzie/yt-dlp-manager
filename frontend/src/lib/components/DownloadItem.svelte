@@ -341,7 +341,7 @@
     
     .error-info {
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         gap: 0.5rem;
         padding: 0.75rem;
         background: color-mix(in srgb, var(--error) 10%, var(--bg-tertiary));
@@ -352,16 +352,22 @@
     
     .error-icon {
         flex-shrink: 0;
+        margin-top: 0.125rem;
     }
     
     .error-text {
         flex: 1;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        min-width: 0;
+        font-family: monospace;
+        font-size: 0.8125rem;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        max-height: 12rem;
+        overflow-y: auto;
     }
     
     .btn-copy {
+        flex-shrink: 0;
         padding: 0.25rem 0.5rem;
         background: var(--bg-secondary);
         border: 1px solid var(--border);

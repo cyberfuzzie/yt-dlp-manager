@@ -49,6 +49,12 @@ class DownloadService(
         internal const val DEFAULT_OUTPUT_TEMPLATE = "%(title)s [%(id)s].%(ext)s"
         internal const val PROGRESS_PREFIX = "ytm-progress:"
         private const val EXT_PLACEHOLDER = "%(ext)s"
+
+        /** Maximum number of trailing output lines kept in a failure message. */
+        internal const val MAX_ERROR_LINES = 50
+
+        /** Maximum number of characters kept in a failure message. */
+        internal const val MAX_ERROR_CHARS = 4000
     }
 
     fun getAllDownloads(): List<DownloadInfo> =
@@ -117,7 +123,7 @@ class DownloadService(
                         val filename = extractFilename(output.toString()) ?: "unknown"
                         updateStatus(id, DownloadStatus.COMPLETED, filename = filename, completedAt = Instant.now(), progress = 100.0)
                     } else {
-                        updateStatus(id, DownloadStatus.FAILED, errorMessage = "yt-dlp exited with code $exitCode: ${output.takeLast(500)}", completedAt = Instant.now())
+                        updateStatus(id, DownloadStatus.FAILED, errorMessage = formatFailureMessage(exitCode, output.toString()), completedAt = Instant.now())
                     }
                 } catch (e: Exception) {
                     activeProcesses.remove(id)
@@ -321,6 +327,34 @@ class DownloadService(
     }
 
     fun getConfig(): String = baseDirectory
+
+    /**
+     * Builds a failure message from the tail of yt-dlp's output. Keeps whole lines instead of
+     * slicing characters so the beginning of the reported log is not cut mid-word, and bounds
+     * both the line count and the total size.
+     */
+    internal fun formatFailureMessage(exitCode: Int, output: String): String {
+        val lines = output.lines()
+            .map { it.trimEnd() }
+            .filter { it.isNotBlank() }
+            .takeLast(MAX_ERROR_LINES)
+            .toMutableList()
+
+        var body = lines.joinToString("\n")
+        while (lines.size > 1 && body.length > MAX_ERROR_CHARS) {
+            lines.removeAt(0)
+            body = lines.joinToString("\n")
+        }
+        if (body.length > MAX_ERROR_CHARS) {
+            body = body.takeLast(MAX_ERROR_CHARS)
+        }
+
+        return if (body.isEmpty()) {
+            "yt-dlp exited with code $exitCode"
+        } else {
+            "yt-dlp exited with code $exitCode:\n$body"
+        }
+    }
 
     private fun extractFilename(output: String): String? {
         val patterns = listOf(
