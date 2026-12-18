@@ -18,8 +18,10 @@ COPY --from=ghcr.io/astral-sh/uv:0.13.0-alpine /usr/local/bin/uv /usr/local/bin/
 
 # python3 comes from Alpine without pip (pip is a separate `py3-pip` package). uv creates its own
 # virtualenv for yt-dlp, so the system interpreter is used read-only and stays pip-free.
-RUN apk add --no-cache curl python3 ffmpeg \
-    && UV_TOOL_BIN_DIR=/usr/local/bin uv tool install --python /usr/bin/python3 yt-dlp \
+# `deno` is the JavaScript runtime yt-dlp needs to solve YouTube's JS challenges, and the
+# `default` extra installs the matching `yt-dlp-ejs` challenge-solver scripts.
+RUN apk add --no-cache curl python3 ffmpeg deno \
+    && UV_TOOL_BIN_DIR=/usr/local/bin uv tool install --python /usr/bin/python3 "yt-dlp[default]" \
     && rm -rf /root/.cache/uv \
     && mkdir -p /downloads \
     && yt-dlp --version

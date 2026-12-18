@@ -109,7 +109,9 @@ Frontend: `http://localhost:3000`
 Backend API: `http://localhost:8080`
 
 The backend image bundles `yt-dlp`, installed in an isolated [uv](https://docs.astral.sh/uv/) tool
-environment. `pip`/`pipx` are never used and are not installed in the image.
+environment. `pip`/`pipx` are never used and are not installed in the image. The image also ships
+[Deno](https://deno.com/) and the `yt-dlp-ejs` challenge-solver scripts, which yt-dlp needs to
+solve YouTube's JavaScript challenges.
 
 ## Project structure
 
