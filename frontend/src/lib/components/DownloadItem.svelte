@@ -29,6 +29,10 @@
         return '#22c55e';
     }
     
+    function copyUrl() {
+        navigator.clipboard.writeText(download.url);
+    }
+    
     function copyError() {
         if (download.errorMessage) {
             navigator.clipboard.writeText(download.errorMessage);
@@ -123,7 +127,7 @@
                 class="error-text"
                 tabindex="0"
                 role="region"
-                aria-label={$getT('downloadItem.errorOutput')}
+                aria-label={`${$getT('downloadItem.errorOutput')}: ${extractDomain(download.url)}`}
             >{download.errorMessage}</span>
             <button
                 class="btn-copy"
@@ -143,6 +147,12 @@
             <div class="detail-row">
                 <span class="detail-label">{$getT('downloadItem.urlLabel')}</span>
                 <span class="detail-value url" title={download.url}>{download.url}</span>
+                <button
+                    class="btn-copy"
+                    on:click={copyUrl}
+                    aria-label={$getT('downloadItem.copyUrl')}
+                    title={$getT('downloadItem.copyUrl')}
+                >📋</button>
             </div>
             {#if download.targetDirectory}
                 <div class="detail-row">

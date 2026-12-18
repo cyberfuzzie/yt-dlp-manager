@@ -53,6 +53,7 @@
     "downloadItem.startedLabel": "Gestartet:",
     "downloadItem.completedLabel": "Beendet:",
     "downloadItem.cancel": "Download abbrechen",
+    "downloadItem.copyUrl": "URL kopieren",
     "downloadItem.copyError": "Fehlerausgabe kopieren",
     "downloadItem.errorOutput": "Fehlerausgabe",
 

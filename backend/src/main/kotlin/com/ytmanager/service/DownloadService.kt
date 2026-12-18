@@ -172,8 +172,10 @@ class DownloadService(
         return command
     }
 
+    private val PERCENT_PROGRESS = Regex("""^\[download]\s+\d+(\.\d+)?%""")
+
     private fun isProgressLine(line: String): Boolean =
-        line.startsWith(PROGRESS_PREFIX) || (line.contains("[download]") && line.contains("%"))
+        line.startsWith(PROGRESS_PREFIX) || PERCENT_PROGRESS.containsMatchIn(line)
 
     private fun parseProgress(line: String, downloadId: String) {
         if (line.startsWith(PROGRESS_PREFIX)) {

@@ -171,6 +171,23 @@ class DownloadServiceTest {
     }
 
     @Test
+    fun `a destination containing a percent sign is not mistaken for a progress line`() = runBlocking<Unit> {
+        val script = fakeYtDlp(
+            tempDir,
+            """
+            echo '[download]  50.0% of 10MiB at 1.5K/s ETA 00:05'
+            echo '[download] Destination: ${tempDir.absolutePath}/50% off.mp4'
+            exit 0
+            """.trimIndent(),
+        )
+        val service = service(script)
+        val download = service.addDownload(DownloadRequest(url = "https://example.com/v"))
+
+        val completed = awaitStatus(service, download.id) { it == DownloadStatus.COMPLETED }
+        assertEquals("${tempDir.absolutePath}/50% off.mp4", completed.filename)
+    }
+
+    @Test
     fun `a failing run is reported as failed with the output`() = runBlocking {
         val script = fakeYtDlp(tempDir, "echo 'ERROR: something went wrong'\nexit 3")
         val service = service(script)
