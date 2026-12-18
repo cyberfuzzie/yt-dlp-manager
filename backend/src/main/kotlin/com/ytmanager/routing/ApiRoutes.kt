@@ -56,6 +56,16 @@ fun Route.apiRoutes(downloadService: DownloadService, updates: SharedFlow<Downlo
             call.respond(HttpStatusCode.Created, DownloadResponse(download.id, "Download started"))
         }
         
+        post("/downloads/{id}/retry") {
+            val id = call.parameters["id"] ?: return@post call.respond(HttpStatusCode.BadRequest, "Missing id")
+            if (downloadService.getDownload(id) == null) {
+                return@post call.respond(HttpStatusCode.NotFound, "Download not found")
+            }
+            val retried = downloadService.retryDownload(id)
+                ?: return@post call.respond(HttpStatusCode.Conflict, "Only failed downloads can be retried")
+            call.respond(DownloadResponse(retried.id, "Download restarted"))
+        }
+
         delete("/downloads/{id}") {
             val id = call.parameters["id"] ?: return@delete call.respond(HttpStatusCode.BadRequest, "Missing id")
             val cancelled = downloadService.cancelDownload(id)

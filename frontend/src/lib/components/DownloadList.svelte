@@ -7,6 +7,7 @@
     
     export let downloads: DownloadInfo[] = [];
     export let onCancel: (id: string) => void;
+    export let onRetry: (id: string) => void = () => {};
     
     // Statuses hidden via the filter pills. All buckets are visible by default.
     let hiddenStatuses: DownloadStatus[] = [];
@@ -126,7 +127,7 @@
                             </h4>
                             <div class="status-items">
                                 {#each statusDownloads as download (download.id)}
-                                    <DownloadItem {download} {onCancel} />
+                                    <DownloadItem {download} {onCancel} {onRetry} />
                                 {/each}
                             </div>
                         </section>

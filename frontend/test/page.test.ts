@@ -15,6 +15,7 @@ vi.mock('#lib/api.ts', () => ({
 		getDownload: vi.fn(),
 		addDownload: vi.fn(),
 		cancelDownload: vi.fn(),
+		retryDownload: vi.fn(),
 	},
 	createWebSocket: vi.fn(),
 }));
@@ -45,6 +46,7 @@ beforeEach(() => {
 	apiMock.getDownloads.mockReset();
 	apiMock.addDownload.mockReset();
 	apiMock.cancelDownload.mockReset();
+	apiMock.retryDownload.mockReset();
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -398,6 +400,57 @@ describe('page', () => {
 		await fireEvent.click(screen.getByLabelText('Download abbrechen'));
 		await waitFor(() =>
 			expect(alertMock).toHaveBeenCalledWith('Fehler beim Abbrechen: Unbekannter Fehler')
+		);
+		alertMock.mockRestore();
+	});
+
+	it('retries a failed download through the API', async () => {
+		apiMock.getConfig.mockResolvedValue({ baseDirectory: '' });
+		apiMock.getDownloads.mockResolvedValue([
+			makeDownload({ id: 'd1', status: 'FAILED', errorMessage: 'boom' }),
+		]);
+		apiMock.retryDownload.mockResolvedValue({ id: 'd1', message: 'Download restarted' });
+		const alertMock = vi.spyOn(window, 'alert').mockImplementation(() => {});
+
+		render(Page);
+		await waitFor(() => expect(screen.getByText('Downloads (1)')).toBeInTheDocument());
+
+		await fireEvent.click(screen.getByLabelText('Download erneut versuchen'));
+		await waitFor(() => expect(apiMock.retryDownload).toHaveBeenCalledWith('d1'));
+		expect(alertMock).not.toHaveBeenCalled();
+		alertMock.mockRestore();
+	});
+
+	it('alerts when retrying fails', async () => {
+		apiMock.getConfig.mockResolvedValue({ baseDirectory: '' });
+		apiMock.getDownloads.mockResolvedValue([
+			makeDownload({ id: 'd1', status: 'FAILED', errorMessage: 'boom' }),
+		]);
+		apiMock.retryDownload.mockRejectedValue(new Error('nope'));
+		const alertMock = vi.spyOn(window, 'alert').mockImplementation(() => {});
+
+		render(Page);
+		await waitFor(() => expect(screen.getByText('Downloads (1)')).toBeInTheDocument());
+
+		await fireEvent.click(screen.getByLabelText('Download erneut versuchen'));
+		await waitFor(() => expect(alertMock).toHaveBeenCalledWith('Fehler beim erneuten Versuch: nope'));
+		alertMock.mockRestore();
+	});
+
+	it('alerts with a fallback message when retrying fails with a non-Error', async () => {
+		apiMock.getConfig.mockResolvedValue({ baseDirectory: '' });
+		apiMock.getDownloads.mockResolvedValue([
+			makeDownload({ id: 'd1', status: 'FAILED', errorMessage: 'boom' }),
+		]);
+		apiMock.retryDownload.mockRejectedValue('oops');
+		const alertMock = vi.spyOn(window, 'alert').mockImplementation(() => {});
+
+		render(Page);
+		await waitFor(() => expect(screen.getByText('Downloads (1)')).toBeInTheDocument());
+
+		await fireEvent.click(screen.getByLabelText('Download erneut versuchen'));
+		await waitFor(() =>
+			expect(alertMock).toHaveBeenCalledWith('Fehler beim erneuten Versuch: Unbekannter Fehler')
 		);
 		alertMock.mockRestore();
 	});

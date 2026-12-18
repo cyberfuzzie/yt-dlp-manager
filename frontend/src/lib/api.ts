@@ -59,6 +59,11 @@ export const api = {
         fetchJson(`${API_BASE}/downloads/${id}`, {
             method: 'DELETE',
         }),
+
+    retryDownload: (id: string): Promise<DownloadResponse> =>
+        fetchJson(`${API_BASE}/downloads/${id}/retry`, {
+            method: 'POST',
+        }),
 };
 
 /**

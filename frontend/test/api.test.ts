@@ -75,6 +75,14 @@ describe('api', () => {
 		expect(init).toMatchObject({ method: 'DELETE' });
 	});
 
+	it('retryDownload POSTs to the retry endpoint', async () => {
+		fetchMock.mockResolvedValue(jsonResponse({ id: 'd1', message: 'Download restarted' }));
+		await expect(api.retryDownload('d1')).resolves.toEqual({ id: 'd1', message: 'Download restarted' });
+		const [url, init] = fetchMock.mock.calls[0];
+		expect(url).toBe('/api/downloads/d1/retry');
+		expect(init).toMatchObject({ method: 'POST' });
+	});
+
 	it('throws the server message on failure', async () => {
 		fetchMock.mockResolvedValue(jsonResponse({ message: 'Bad URL' }, false, 400, 'Bad Request'));
 		await expect(api.getConfig()).rejects.toThrow('Bad URL');

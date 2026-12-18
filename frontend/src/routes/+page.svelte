@@ -97,6 +97,14 @@
         });
     }
     
+    function handleRetry(id: string) {
+        return api.retryDownload(id).catch(e => {
+            const retryLabel = $getT('error.retry');
+            const unknown = $getT('error.unknown');
+            alert(`${retryLabel}: ${e instanceof Error ? e.message : unknown}`);
+        });
+    }
+    
     function connectWebSocket() {
         connection = createWebSocket((download) => {
             const index = downloads.findIndex(d => d.id === download.id);
@@ -145,6 +153,7 @@
         <DownloadList 
             {downloads} 
             onCancel={handleCancel} 
+            onRetry={handleRetry}
         />
     </main>
 </div>

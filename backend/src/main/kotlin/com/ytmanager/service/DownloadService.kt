@@ -67,15 +67,50 @@ class DownloadService(
 
         downloads[download.id] = download
         updateChannel.send(download.copy())
+        enqueue(download)
 
-        val key = providerKey(request.url)
+        return download
+    }
+
+    /**
+     * Re-queues a failed download under its original id, resetting all run-specific state.
+     * Returns null when the id is unknown or the download is not in a retryable state.
+     */
+    suspend fun retryDownload(id: String): DownloadInfo? {
+        var retried: DownloadInfo? = null
+        downloads.computeIfPresent(id) { _, info ->
+            if (info.status != DownloadStatus.FAILED) {
+                info
+            } else {
+                val updated = info.copy(
+                    status = DownloadStatus.PENDING,
+                    progress = 0.0,
+                    speed = null,
+                    eta = null,
+                    filename = null,
+                    fileSize = null,
+                    errorMessage = null,
+                    startedAt = null,
+                    completedAt = null,
+                )
+                retried = updated
+                updated
+            }
+        }
+
+        return retried?.also {
+            updateChannel.send(it.copy())
+            enqueue(it)
+        }
+    }
+
+    private suspend fun enqueue(download: DownloadInfo) {
+        val key = providerKey(download.url)
         val newChannel = Channel<String>(Channel.UNLIMITED)
         val channel = providerWorkers.putIfAbsent(key, newChannel) ?: newChannel.also {
             startWorker(it)
         }
         channel.send(download.id)
-
-        return download
     }
 
     private fun startWorker(channel: Channel<String>) {
@@ -158,6 +193,15 @@ class DownloadService(
         command.add("--progress")
         command.add("--progress-template")
         command.add("download:ytm-progress:%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s")
+
+        // Explicit retry policy: transient network/HTTP failures are retried before a download
+        // is reported as failed. These match yt-dlp's defaults but keep the behavior stable.
+        command.add("--retries")
+        command.add("10")
+        command.add("--fragment-retries")
+        command.add("10")
+        command.add("--extractor-retries")
+        command.add("3")
 
         command.add(download.url)
 

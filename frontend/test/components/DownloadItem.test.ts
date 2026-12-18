@@ -14,8 +14,12 @@ function stubClipboard() {
 	return writeText;
 }
 
-function renderItem(download: DownloadInfo = makeDownload(), onCancel: (id: string) => void = vi.fn()) {
-	return render(DownloadItem, { props: { download, onCancel } });
+function renderItem(
+	download: DownloadInfo = makeDownload(),
+	onCancel: (id: string) => void = vi.fn(),
+	onRetry: (id: string) => void = vi.fn(),
+) {
+	return render(DownloadItem, { props: { download, onCancel, onRetry } });
 }
 
 describe('DownloadItem', () => {
@@ -171,5 +175,25 @@ describe('DownloadItem', () => {
 		renderItem(makeDownload({ status: 'CANCELLED' }));
 		expect(screen.queryByLabelText('Download abbrechen')).not.toBeInTheDocument();
 		expect(screen.getByText('▼')).toBeInTheDocument();
+	});
+
+	it('retries a failed download and disables the button while pending', async () => {
+		let resolveRetry: (() => void) | undefined = undefined;
+		const onRetry = vi.fn().mockImplementation(
+			() => new Promise<void>(resolve => { resolveRetry = resolve; }),
+		);
+		renderItem(makeDownload({ status: 'FAILED', errorMessage: 'boom' }), vi.fn(), onRetry);
+
+		const button = screen.getByLabelText('Download erneut versuchen');
+		await fireEvent.click(button);
+		expect(button).toBeDisabled();
+
+		(resolveRetry as unknown as () => void)();
+		expect(onRetry).toHaveBeenCalledWith('id-1');
+	});
+
+	it('does not show a retry button for downloads that did not fail', () => {
+		renderItem(makeDownload({ status: 'COMPLETED', filename: 'video.mp4' }));
+		expect(screen.queryByLabelText('Download erneut versuchen')).not.toBeInTheDocument();
 	});
 });
