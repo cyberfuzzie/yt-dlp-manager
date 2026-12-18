@@ -97,6 +97,40 @@
         });
     }
     
+    async function handleRetry(id: string) {
+        try {
+            await api.retryDownload(id);
+            // The WebSocket snapshot may be missed while it is connecting, so reconcile
+            // from REST and fall back to a local PENDING state if that request fails.
+            let updated: DownloadInfo | null = null;
+            try {
+                updated = await api.getDownload(id);
+            } catch (e) {
+                console.error('Failed to refresh download after retrying:', e);
+            }
+            const index = downloads.findIndex(d => d.id === id);
+            if (index >= 0 && downloads[index].status === 'FAILED') {
+                downloads[index] = updated ?? {
+                    ...downloads[index],
+                    status: 'PENDING',
+                    progress: 0,
+                    speed: null,
+                    eta: null,
+                    filename: null,
+                    fileSize: null,
+                    errorMessage: null,
+                    startedAt: null,
+                    completedAt: null,
+                };
+                downloads = [...downloads]; // Trigger reactivity
+            }
+        } catch (e) {
+            const retryLabel = $getT('error.retry');
+            const unknown = $getT('error.unknown');
+            alert(`${retryLabel}: ${e instanceof Error ? e.message : unknown}`);
+        }
+    }
+    
     function connectWebSocket() {
         connection = createWebSocket((download) => {
             const index = downloads.findIndex(d => d.id === download.id);
@@ -145,6 +179,7 @@
         <DownloadList 
             {downloads} 
             onCancel={handleCancel} 
+            onRetry={handleRetry}
         />
     </main>
 </div>

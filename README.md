@@ -76,7 +76,8 @@ APP_DOWNLOAD_BASE_DIRECTORY=/downloads
 2. **Advanced options**: format selector and max. quality
 3. **Overview**: all downloads with status, progress, speed and ETA
 4. **Cancel**: running downloads can be cancelled; queued downloads (status **Pending**) can also be cancelled before they start
-5. **Details**: expand for full metadata including the filename pattern used
+5. **Retry**: failed downloads can be retried with the retry button; the original entry is re-queued and its state reset
+6. **Details**: expand for full metadata including the filename pattern used
 
 ### Concurrency
 
@@ -90,6 +91,7 @@ Only one download per provider (URL host) runs at a time — downloads for diffe
 | GET | `/api/downloads` | List all downloads |
 | GET | `/api/downloads/{id}` | Get a single download |
 | POST | `/api/downloads` | Start a new download |
+| POST | `/api/downloads/{id}/retry` | Retry a failed download |
 | DELETE | `/api/downloads/{id}` | Cancel a download |
 | WS | `/api/ws` | WebSocket for real-time updates |
 
@@ -165,6 +167,7 @@ The `DownloadService` builds yt-dlp commands dynamically:
 - `--output` is configurable — the user can choose from presets ("Default", "Video ID + Title", "Date + Title") or enter a free-text yt-dlp output template
 - `%(ext)s` is appended automatically when a custom pattern omits it, because yt-dlp requires the placeholder
 - progress parsing via `--progress-template`
+- retry policy via `--retries 20`, `--fragment-retries 20` and `--extractor-retries 5` (above yt-dlp's defaults)
 - format/quality options are passed through
 
 ## CI/CD

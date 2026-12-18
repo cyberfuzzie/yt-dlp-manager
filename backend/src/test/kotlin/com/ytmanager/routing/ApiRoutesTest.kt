@@ -143,6 +143,76 @@ class ApiRoutesTest {
     }
 
     @Test
+    fun `retrying a failed download restarts it`() = testApplication {
+        val script = fakeYtDlp(
+            tempDir,
+            """
+            count=0
+            if [ -f attempt ]; then count=${'$'}(cat attempt); fi
+            count=${'$'}((count + 1))
+            echo "${'$'}count" > attempt
+            if [ "${'$'}count" -eq 1 ]; then
+              echo 'ERROR: boom'
+              exit 1
+            fi
+            echo '[download] Destination: out.mp4'
+            exit 0
+            """.trimIndent(),
+        )
+        installRoutes(newService(script))
+
+        val id = createDownload()
+        var failed = false
+        val deadline = System.currentTimeMillis() + 10_000
+        while (!failed && System.currentTimeMillis() < deadline) {
+            failed = client.get("/api/downloads/$id").bodyAsText().contains("\"FAILED\"")
+            if (!failed) delay(20)
+        }
+        assertTrue(failed, "expected the download to fail before retrying")
+
+        val response = client.post("/api/downloads/$id/retry")
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertTrue(response.bodyAsText().contains("Download restarted"))
+
+        var completed = false
+        val retryDeadline = System.currentTimeMillis() + 10_000
+        while (!completed && System.currentTimeMillis() < retryDeadline) {
+            completed = client.get("/api/downloads/$id").bodyAsText().contains("\"COMPLETED\"")
+            if (!completed) delay(20)
+        }
+        assertTrue(completed, "expected the retried download to run again and complete")
+        assertEquals("2", File(tempDir, "attempt").readText().trim())
+    }
+
+    @Test
+    fun `retrying an unknown download is 404`() = testApplication {
+        installRoutes(newService())
+
+        val response = client.post("/api/downloads/does-not-exist/retry")
+        assertEquals(HttpStatusCode.NotFound, response.status)
+    }
+
+    @Test
+    fun `retrying a download that is not failed is 409`() = testApplication {
+        val script = fakeYtDlp(tempDir, "sleep 30\nexit 0")
+        installRoutes(newService(script))
+
+        val id = createDownload()
+        var running = false
+        val deadline = System.currentTimeMillis() + 10_000
+        while (!running && System.currentTimeMillis() < deadline) {
+            running = client.get("/api/downloads/$id").bodyAsText().contains("\"DOWNLOADING\"")
+            if (!running) delay(20)
+        }
+        assertTrue(running, "expected the download to be running")
+
+        val response = client.post("/api/downloads/$id/retry")
+        assertEquals(HttpStatusCode.Conflict, response.status)
+
+        client.delete("/api/downloads/$id")
+    }
+
+    @Test
     fun `a download can be fetched by id and unknown ids are 404`() = testApplication {
         installRoutes(newService())
 

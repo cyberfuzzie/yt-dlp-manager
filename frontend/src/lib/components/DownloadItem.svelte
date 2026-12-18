@@ -8,9 +8,11 @@
     
     export let download!: DownloadInfo;
     export let onCancel: (id: string) => void;
+    export let onRetry: (id: string) => void = () => {};
     
     let showDetails = false;
     let isCancelling = false;
+    let isRetrying = false;
     
     async function handleCancel() {
         if (isCancelling) return;
@@ -19,6 +21,18 @@
             await onCancel(download.id);
         } finally {
             isCancelling = false;
+        }
+    }
+    
+    async function handleRetry() {
+        if (isRetrying) return;
+        isRetrying = true;
+        try {
+            await onRetry(download.id);
+        } catch {
+            // The parent surfaces retry errors; the button must always be re-enabled.
+        } finally {
+            isRetrying = false;
         }
     }
     
@@ -89,6 +103,17 @@
                     title={$getT('downloadItem.cancel')}
                 >
                     ✕
+                </button>
+            {/if}
+            {#if download.status === 'FAILED'}
+                <button
+                    class="btn-icon btn-retry"
+                    on:click={handleRetry}
+                    disabled={isRetrying}
+                    aria-label={$getT('downloadItem.retry')}
+                    title={$getT('downloadItem.retry')}
+                >
+                    ↻
                 </button>
             {/if}
         </div>
@@ -300,6 +325,11 @@
     .btn-icon.btn-danger:hover:not(:disabled) {
         background: color-mix(in srgb, var(--error) 20%, var(--bg-tertiary));
         color: var(--error);
+    }
+    
+    .btn-icon.btn-retry:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--accent) 20%, var(--bg-tertiary));
+        color: var(--accent);
     }
     
     .btn-icon:disabled {

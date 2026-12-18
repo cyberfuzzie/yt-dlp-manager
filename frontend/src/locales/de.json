@@ -53,6 +53,7 @@
     "downloadItem.startedLabel": "Gestartet:",
     "downloadItem.completedLabel": "Beendet:",
     "downloadItem.cancel": "Download abbrechen",
+    "downloadItem.retry": "Download erneut versuchen",
     "downloadItem.copyUrl": "URL kopieren",
     "downloadItem.copyError": "Fehlerausgabe kopieren",
     "downloadItem.errorOutput": "Fehlerausgabe",
@@ -68,6 +69,7 @@
     "downloadList.showAll": "Alle Downloads anzeigen",
     "error.add": "Fehler beim Hinzufügen",
     "error.cancel": "Fehler beim Abbrechen",
+    "error.retry": "Fehler beim erneuten Versuch",
     "error.unknown": "Unbekannter Fehler",
 
     "utils.unknown": "Unbekannt",

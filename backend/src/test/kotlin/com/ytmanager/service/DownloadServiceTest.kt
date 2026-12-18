@@ -5,6 +5,9 @@ import com.ytmanager.fakeYtDlp
 import com.ytmanager.model.DownloadInfo
 import com.ytmanager.model.DownloadRequest
 import com.ytmanager.model.DownloadStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -88,6 +91,131 @@ class DownloadServiceTest {
         assertTrue(args.contains("--progress"))
         val idx = args.indexOf("--progress-template")
         assertEquals("download:ytm-progress:%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s", args[idx + 1])
+        assertEquals("20", args[args.indexOf("--retries") + 1])
+        assertEquals("20", args[args.indexOf("--fragment-retries") + 1])
+        assertEquals("5", args[args.indexOf("--extractor-retries") + 1])
+    }
+
+    @Test
+    fun `retryDownload re-queues a failed download and resets its state`() = runBlocking<Unit> {
+        val script = fakeYtDlp(
+            tempDir,
+            """
+            count=0
+            if [ -f attempt ]; then count=${'$'}(cat attempt); fi
+            count=${'$'}((count + 1))
+            echo "${'$'}count" > attempt
+            if [ "${'$'}count" -eq 1 ]; then
+              echo 'ytm-progress: 50.0%|2.0MiB/s|00:10'
+              echo 'ERROR: first attempt failed'
+              exit 1
+            fi
+            echo '[download] Destination: out.mp4'
+            exit 0
+            """.trimIndent(),
+        )
+        val service = service(script)
+        val download = service.addDownload(DownloadRequest(url = "https://example.com/v"))
+
+        val failed = awaitStatus(service, download.id) { it == DownloadStatus.FAILED }
+        assertTrue(failed.errorMessage!!.contains("first attempt failed"))
+        assertEquals(50.0, failed.progress)
+        assertEquals("2.0MiB/s", failed.speed)
+        assertEquals("00:10", failed.eta)
+        assertNotNull(failed.startedAt)
+        assertNotNull(failed.completedAt)
+
+        // Drain the updates emitted before the retry so the PENDING update can be asserted.
+        while (service.updateChannel.tryReceive().isSuccess) { /* drain */ }
+
+        val retried = assertNotNull(service.retryDownload(download.id))
+        assertEquals(DownloadStatus.PENDING, retried.status)
+        assertEquals(download.id, retried.id)
+        assertEquals(download.url, retried.url)
+        assertNull(retried.errorMessage)
+        assertEquals(0.0, retried.progress)
+        assertNull(retried.speed)
+        assertNull(retried.eta)
+        assertNull(retried.filename)
+        assertNull(retried.fileSize)
+        assertNull(retried.startedAt)
+        assertNull(retried.completedAt)
+
+        val emitted = service.updateChannel.receive()
+        assertEquals(DownloadStatus.PENDING, emitted.status)
+        assertNull(emitted.errorMessage)
+
+        val completed = awaitStatus(service, download.id) { it == DownloadStatus.COMPLETED }
+        assertEquals("out.mp4", completed.filename)
+        assertEquals(100.0, completed.progress)
+        assertNull(completed.errorMessage)
+    }
+
+    @Test
+    fun `retryDownload refuses downloads that are not failed`() = runBlocking<Unit> {
+        val script = fakeYtDlp(tempDir, "sleep 30\nexit 0")
+        val service = service(script)
+        val download = service.addDownload(DownloadRequest(url = "https://example.com/v"))
+
+        awaitStatus(service, download.id) { it == DownloadStatus.DOWNLOADING }
+        assertNull(service.retryDownload(download.id))
+
+        service.cancelDownload(download.id)
+    }
+
+    @Test
+    fun `retryDownload refuses completed downloads`() = runBlocking<Unit> {
+        val script = fakeYtDlp(tempDir, "echo '[download] Destination: out.mp4'\nexit 0")
+        val service = service(script)
+        val download = service.addDownload(DownloadRequest(url = "https://example.com/v"))
+
+        awaitStatus(service, download.id) { it == DownloadStatus.COMPLETED }
+        assertNull(service.retryDownload(download.id))
+    }
+
+    @Test
+    fun `retryDownload refuses cancelled downloads`() = runBlocking<Unit> {
+        val script = fakeYtDlp(tempDir, "sleep 30\nexit 0")
+        val service = service(script)
+        val download = service.addDownload(DownloadRequest(url = "https://example.com/v"))
+
+        awaitStatus(service, download.id) { it == DownloadStatus.DOWNLOADING }
+        assertTrue(service.cancelDownload(download.id))
+        awaitStatus(service, download.id) { it == DownloadStatus.CANCELLED }
+        assertNull(service.retryDownload(download.id))
+    }
+
+    @Test
+    fun `concurrent retries only re-queue the download once`() = runBlocking<Unit> {
+        val script = fakeYtDlp(
+            tempDir,
+            """
+            if [ -f attempt ]; then
+              sleep 0.5
+              echo '[download] Destination: out.mp4'
+              exit 0
+            fi
+            touch attempt
+            echo 'ERROR: first attempt failed'
+            exit 1
+            """.trimIndent(),
+        )
+        val service = service(script)
+        val download = service.addDownload(DownloadRequest(url = "https://example.com/v"))
+        awaitStatus(service, download.id) { it == DownloadStatus.FAILED }
+
+        val results = listOf(
+            async(Dispatchers.Default) { service.retryDownload(download.id) },
+            async(Dispatchers.Default) { service.retryDownload(download.id) },
+        ).awaitAll()
+
+        assertEquals(1, results.count { it != null })
+        awaitStatus(service, download.id) { it == DownloadStatus.COMPLETED }
+    }
+
+    @Test
+    fun `retryDownload returns null for an unknown download`() = runBlocking {
+        assertNull(service().retryDownload("missing"))
     }
 
     @Test
