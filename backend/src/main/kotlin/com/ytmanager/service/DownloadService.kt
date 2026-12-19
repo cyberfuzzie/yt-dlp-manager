@@ -69,6 +69,7 @@ class DownloadService(
             format = request.format,
             quality = request.quality,
             filenamePattern = request.filenamePattern,
+            embedMetadata = request.embedMetadata,
         )
 
         downloads[download.id] = download
@@ -197,6 +198,14 @@ class DownloadService(
         download.quality?.let {
             command.add("--format")
             command.add("bestvideo[height<=${it}]+bestaudio/best[height<=${it}]")
+        }
+
+        if (download.embedMetadata) {
+            // Write the extracted metadata (title, uploader, date, description, ...) into the
+            // media file. Chapters are embedded as part of the same post-processing step; the
+            // explicit flag documents that chapter markers are the primary goal here.
+            command.add("--embed-metadata")
+            command.add("--embed-chapters")
         }
 
         command.add("--newline")

@@ -9,6 +9,7 @@ export function makeDownload(overrides: Partial<DownloadInfo> = {}): DownloadInf
 		format: null,
 		quality: null,
 		filenamePattern: null,
+		embedMetadata: true,
 		status: 'PENDING',
 		progress: 0,
 		speed: null,

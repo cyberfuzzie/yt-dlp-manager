@@ -89,11 +89,20 @@ describe('DownloadItem', () => {
 		expect(screen.getByText('Qualität:')).toBeInTheDocument();
 		expect(screen.getByText('Dateinamen-Muster:')).toBeInTheDocument();
 		expect(screen.getByText('%(id)s')).toBeInTheDocument();
+		expect(screen.getByText('Metadaten:')).toBeInTheDocument();
+		expect(screen.getByText('Eingebettet')).toBeInTheDocument();
 		expect(screen.getByText('Erstellt:')).toBeInTheDocument();
 		expect(screen.getByText('Gestartet:')).toBeInTheDocument();
 		expect(screen.getByText('Beendet:')).toBeInTheDocument();
 		await fireEvent.click(screen.getByLabelText('Details ausblenden'));
 		expect(screen.getByLabelText('Details anzeigen')).toBeInTheDocument();
+	});
+
+	it('shows when metadata embedding was disabled', async () => {
+		renderItem(makeDownload({ embedMetadata: false }));
+		await fireEvent.click(screen.getByLabelText('Details anzeigen'));
+		expect(screen.getByText('Metadaten:')).toBeInTheDocument();
+		expect(screen.getByText('Nicht eingebettet')).toBeInTheDocument();
 	});
 
 	it('shows progress, speed and ETA while downloading', () => {
@@ -121,6 +130,7 @@ describe('DownloadItem', () => {
 			format: null,
 			quality: null,
 			filenamePattern: null,
+			embedMetadata: true,
 			status: 'DOWNLOADING',
 			progress: undefined as unknown as number,
 			speed: null,

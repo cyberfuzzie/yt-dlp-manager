@@ -204,6 +204,14 @@
                 </div>
             {/if}
             <div class="detail-row">
+                <span class="detail-label">{$getT('downloadItem.embedMetadataLabel')}</span>
+                <span class="detail-value">
+                    {download.embedMetadata
+                        ? $getT('downloadItem.embedMetadataEnabled')
+                        : $getT('downloadItem.embedMetadataDisabled')}
+                </span>
+            </div>
+            <div class="detail-row">
                 <span class="detail-label">{$getT('downloadItem.createdLabel')}</span>
                 <span class="detail-value">{createdDate}</span>
             </div>
