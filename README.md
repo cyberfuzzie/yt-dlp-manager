@@ -170,7 +170,7 @@ The `DownloadService` builds yt-dlp commands dynamically:
 - `--output` is configurable — the user can choose from presets ("Default", "Video ID + Title", "Date + Title") or enter a free-text yt-dlp output template
 - `%(ext)s` is appended automatically when a custom pattern omits it, because yt-dlp requires the placeholder
 - progress parsing via `--progress-template`
-- metadata and chapters are embedded into the video file via `--embed-metadata` and `--embed-chapters` by default; the per-download `embedMetadata` flag disables both
+- metadata and chapters are embedded into the video file by default (`--embed-metadata`, plus `--embed-chapters` explicitly even though yt-dlp already implies it); the per-download `embedMetadata` flag disables both
 - retry policy via `--retries 20`, `--fragment-retries 20` and `--extractor-retries 5` (above yt-dlp's defaults)
 - format/quality options are passed through
 

@@ -89,8 +89,8 @@ describe('DownloadItem', () => {
 		expect(screen.getByText('Qualität:')).toBeInTheDocument();
 		expect(screen.getByText('Dateinamen-Muster:')).toBeInTheDocument();
 		expect(screen.getByText('%(id)s')).toBeInTheDocument();
-		expect(screen.getByText('Metadaten:')).toBeInTheDocument();
-		expect(screen.getByText('Eingebettet')).toBeInTheDocument();
+		expect(screen.getByText('Metadaten/Kapitel:')).toBeInTheDocument();
+		expect(screen.getByText('Aktiviert')).toBeInTheDocument();
 		expect(screen.getByText('Erstellt:')).toBeInTheDocument();
 		expect(screen.getByText('Gestartet:')).toBeInTheDocument();
 		expect(screen.getByText('Beendet:')).toBeInTheDocument();
@@ -101,8 +101,8 @@ describe('DownloadItem', () => {
 	it('shows when metadata embedding was disabled', async () => {
 		renderItem(makeDownload({ embedMetadata: false }));
 		await fireEvent.click(screen.getByLabelText('Details anzeigen'));
-		expect(screen.getByText('Metadaten:')).toBeInTheDocument();
-		expect(screen.getByText('Nicht eingebettet')).toBeInTheDocument();
+		expect(screen.getByText('Metadaten/Kapitel:')).toBeInTheDocument();
+		expect(screen.getByText('Deaktiviert')).toBeInTheDocument();
 	});
 
 	it('shows progress, speed and ETA while downloading', () => {

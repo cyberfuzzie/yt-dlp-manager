@@ -201,9 +201,10 @@ class DownloadService(
         }
 
         if (download.embedMetadata) {
-            // Write the extracted metadata (title, uploader, date, description, ...) into the
-            // media file. Chapters are embedded as part of the same post-processing step; the
-            // explicit flag documents that chapter markers are the primary goal here.
+            // Write the extracted metadata (title, uploader, date, description, ...) and chapter
+            // markers into the media file. `--embed-metadata` already enables chapter embedding
+            // in yt-dlp, but `--embed-chapters` is passed explicitly because chapters are the
+            // primary reason this option exists.
             command.add("--embed-metadata")
             command.add("--embed-chapters")
         }
