@@ -4,6 +4,7 @@ export interface DownloadRequest {
     format?: string;
     quality?: string;
     filenamePattern?: string;
+    embedMetadata?: boolean;
 }
 
 export type DownloadStatus = 'PENDING' | 'DOWNLOADING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
@@ -15,6 +16,7 @@ export interface DownloadInfo {
     format: string | null;
     quality: string | null;
     filenamePattern: string | null;
+    embedMetadata: boolean;
     status: DownloadStatus;
     progress: number;
     speed: string | null;

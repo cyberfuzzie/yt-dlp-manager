@@ -43,13 +43,14 @@ class DownloadServiceTest {
     fun `addDownload stores the request fields and emits an initial update`() = runBlocking {
         val service = service()
         val download = service.addDownload(
-            DownloadRequest("https://example.com/v", "sub", "mp4", "720"),
+            DownloadRequest("https://example.com/v", "sub", "mp4", "720", embedMetadata = false),
         )
 
         assertEquals("https://example.com/v", download.url)
         assertEquals("sub", download.targetDirectory)
         assertEquals("mp4", download.format)
         assertEquals("720", download.quality)
+        assertFalse(download.embedMetadata)
         assertEquals(DownloadStatus.PENDING, download.status)
         assertEquals(download.id, service.getDownload(download.id)?.id)
         assertEquals(download.id, service.updateChannel.receive().id)
@@ -97,6 +98,41 @@ class DownloadServiceTest {
     }
 
     @Test
+    fun `metadata and chapters are embedded by default`() = runBlocking {
+        val script = fakeYtDlp(
+            tempDir,
+            "printf '%s\\n' \"$@\" > args.txt\necho '[download] Destination: out.mp4'\nexit 0"
+        )
+        val service = service(script)
+        val download = service.addDownload(DownloadRequest(url = "https://example.com/v"))
+
+        awaitStatus(service, download.id) { it == DownloadStatus.COMPLETED }
+
+        val args = readArgs()
+        assertTrue(args.contains("--embed-metadata"))
+        assertTrue(args.contains("--embed-chapters"))
+    }
+
+    @Test
+    fun `metadata embedding can be disabled per download`() = runBlocking {
+        val script = fakeYtDlp(
+            tempDir,
+            "printf '%s\\n' \"$@\" > args.txt\necho '[download] Destination: out.mp4'\nexit 0"
+        )
+        val service = service(script)
+        val download = service.addDownload(
+            DownloadRequest(url = "https://example.com/v", embedMetadata = false),
+        )
+
+        val completed = awaitStatus(service, download.id) { it == DownloadStatus.COMPLETED }
+        assertFalse(completed.embedMetadata)
+
+        val args = readArgs()
+        assertFalse(args.contains("--embed-metadata"))
+        assertFalse(args.contains("--embed-chapters"))
+    }
+
+    @Test
     fun `retryDownload re-queues a failed download and resets its state`() = runBlocking<Unit> {
         val script = fakeYtDlp(
             tempDir,
@@ -115,7 +151,9 @@ class DownloadServiceTest {
             """.trimIndent(),
         )
         val service = service(script)
-        val download = service.addDownload(DownloadRequest(url = "https://example.com/v"))
+        val download = service.addDownload(
+            DownloadRequest(url = "https://example.com/v", embedMetadata = false),
+        )
 
         val failed = awaitStatus(service, download.id) { it == DownloadStatus.FAILED }
         assertTrue(failed.errorMessage!!.contains("first attempt failed"))
@@ -132,6 +170,7 @@ class DownloadServiceTest {
         assertEquals(DownloadStatus.PENDING, retried.status)
         assertEquals(download.id, retried.id)
         assertEquals(download.url, retried.url)
+        assertFalse(retried.embedMetadata)
         assertNull(retried.errorMessage)
         assertEquals(0.0, retried.progress)
         assertNull(retried.speed)
@@ -148,6 +187,7 @@ class DownloadServiceTest {
         val completed = awaitStatus(service, download.id) { it == DownloadStatus.COMPLETED }
         assertEquals("out.mp4", completed.filename)
         assertEquals(100.0, completed.progress)
+        assertFalse(completed.embedMetadata)
         assertNull(completed.errorMessage)
     }
 

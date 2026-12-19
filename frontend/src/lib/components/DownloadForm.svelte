@@ -12,6 +12,7 @@
     let targetDirectory = '';
     let format = '';
     let quality = '';
+    let embedMetadata = true;
     let showAdvanced = false;
     let urlErrors: string[] = [];
     let filenamePreset = 'default';
@@ -63,6 +64,7 @@
             format: format.trim() || undefined,
             quality: quality.trim() || undefined,
             filenamePattern,
+            embedMetadata,
         }));
         
         onSubmit(requests);
@@ -180,6 +182,19 @@
                         <span class="hint">{$getT('form.quality.hint')}</span>
                     </div>
                 </div>
+
+                <div class="form-group">
+                    <label class="checkbox-label" for="embedMetadata">
+                        <input
+                            id="embedMetadata"
+                            type="checkbox"
+                            bind:checked={embedMetadata}
+                            disabled={isLoading}
+                        />
+                        {$getT('form.embedMetadata.label')}
+                    </label>
+                    <span class="hint">{$getT('form.embedMetadata.hint')}</span>
+                </div>
             </div>
         {/if}
         
@@ -292,6 +307,24 @@
     input:disabled,
     select:disabled {
         opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    .checkbox-label {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        cursor: pointer;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+        width: 1rem;
+        height: 1rem;
+        accent-color: var(--accent);
+        cursor: pointer;
+    }
+
+    .checkbox-label input[type="checkbox"]:disabled {
         cursor: not-allowed;
     }
     

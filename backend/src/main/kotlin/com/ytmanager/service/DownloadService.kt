@@ -69,6 +69,7 @@ class DownloadService(
             format = request.format,
             quality = request.quality,
             filenamePattern = request.filenamePattern,
+            embedMetadata = request.embedMetadata,
         )
 
         downloads[download.id] = download
@@ -197,6 +198,15 @@ class DownloadService(
         download.quality?.let {
             command.add("--format")
             command.add("bestvideo[height<=${it}]+bestaudio/best[height<=${it}]")
+        }
+
+        if (download.embedMetadata) {
+            // Write the extracted metadata (title, uploader, date, description, ...) and chapter
+            // markers into the media file. `--embed-metadata` already enables chapter embedding
+            // in yt-dlp, but `--embed-chapters` is passed explicitly because chapters are the
+            // primary reason this option exists.
+            command.add("--embed-metadata")
+            command.add("--embed-chapters")
         }
 
         command.add("--newline")

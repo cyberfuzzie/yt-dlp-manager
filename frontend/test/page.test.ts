@@ -128,6 +128,7 @@ describe('page', () => {
 				format: undefined,
 				quality: undefined,
 				filenamePattern: undefined,
+				embedMetadata: true,
 			})
 		);
 	});
