@@ -1,4 +1,4 @@
-import { STATUS_KEYS, type DownloadInfo, type DownloadRequest, type DownloadResponse, type ConfigResponse, type WebSocketMessage } from './types';
+import { STATUS_KEYS, type DownloadInfo, type DownloadRequest, type DownloadResponse, type ConfigResponse, type DownloadStatus, type WebSocketMessage } from './types';
 
 const API_BASE = '/api';
 const RECONNECT_BASE_DELAY_MS = 1_000;
@@ -29,12 +29,16 @@ async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
 
 /**
  * Older backends omit default-valued fields, so a fresh download can arrive
- * without a status. Default it here so the UI can always group the item.
+ * without a status, and backends predating metadata embedding omit that flag
+ * entirely. Normalize both here so the UI can always group and describe the item.
  */
 function normalizeDownload(download: DownloadInfo): DownloadInfo {
-    return STATUS_KEYS.includes(download.status)
-        ? download
-        : { ...download, status: 'PENDING' };
+    const status: DownloadStatus = STATUS_KEYS.includes(download.status) ? download.status : 'PENDING';
+    const embedMetadata = download.embedMetadata === true;
+    if (status === download.status && embedMetadata === download.embedMetadata) {
+        return download;
+    }
+    return { ...download, status, embedMetadata };
 }
 
 export const api = {

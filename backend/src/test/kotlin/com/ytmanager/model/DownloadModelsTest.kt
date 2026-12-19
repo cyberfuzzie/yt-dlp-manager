@@ -21,6 +21,7 @@ class DownloadModelsTest {
             format = "mp4",
             quality = "720",
             filenamePattern = "%(id)s",
+            embedMetadata = false,
         )
         val encoded = json.encodeToString(DownloadRequest.serializer(), full)
         assertEquals(full, json.decodeFromString(DownloadRequest.serializer(), encoded))
@@ -30,6 +31,7 @@ class DownloadModelsTest {
         assertNull(defaults.format)
         assertNull(defaults.quality)
         assertNull(defaults.filenamePattern)
+        assertTrue(defaults.embedMetadata)
     }
 
     @Test
@@ -45,6 +47,7 @@ class DownloadModelsTest {
         assertNull(info.fileSize)
         assertNull(info.errorMessage)
         assertNull(info.filenamePattern)
+        assertTrue(info.embedMetadata)
         assertNotNull(info.createdAt)
         assertNull(info.startedAt)
         assertNull(info.completedAt)
@@ -69,6 +72,7 @@ class DownloadModelsTest {
         assertTrue(element.containsKey("startedAt"))
         assertTrue(element.containsKey("completedAt"))
         assertTrue(element.containsKey("filenamePattern"))
+        assertEquals("true", element["embedMetadata"]?.toString())
     }
 
     @Test

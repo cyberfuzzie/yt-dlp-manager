@@ -59,6 +59,12 @@ describe('api', () => {
 		await expect(api.getDownload('d1')).resolves.toEqual({ ...download, status: 'PENDING' });
 	});
 
+	it('defaults a missing embedMetadata flag to false for older backends', async () => {
+		const download = { ...makeDownload(), embedMetadata: undefined };
+		fetchMock.mockResolvedValue(jsonResponse(download));
+		await expect(api.getDownload('d1')).resolves.toEqual({ ...download, embedMetadata: false });
+	});
+
 	it('addDownload POSTs the request as JSON', async () => {
 		fetchMock.mockResolvedValue(jsonResponse({ id: 'd1', message: 'ok' }));
 		await expect(api.addDownload({ url: 'https://example.com/v' })).resolves.toEqual({ id: 'd1', message: 'ok' });
@@ -159,6 +165,15 @@ describe('createWebSocket', () => {
 			data: JSON.stringify({ type: 'download_update', payload }),
 		});
 		expect(onMessage).toHaveBeenCalledWith({ ...payload, status: 'PENDING' });
+	});
+
+	it('defaults a missing embedMetadata flag to false for socket updates', () => {
+		createWebSocket(onMessage);
+		const payload = { ...makeDownload(), embedMetadata: undefined };
+		FakeWebSocket.instances[0].dispatch('message', {
+			data: JSON.stringify({ type: 'download_update', payload }),
+		});
+		expect(onMessage).toHaveBeenCalledWith({ ...payload, embedMetadata: false });
 	});
 
 	it('ignores message types that are not download updates', () => {

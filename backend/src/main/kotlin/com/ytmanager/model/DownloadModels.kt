@@ -16,6 +16,7 @@ data class DownloadRequest(
     val format: String? = null,
     val quality: String? = null,
     val filenamePattern: String? = null,
+    val embedMetadata: Boolean = true,
 )
 
 @Serializable
@@ -26,6 +27,7 @@ data class DownloadInfo(
     val format: String?,
     val quality: String?,
     val filenamePattern: String? = null,
+    val embedMetadata: Boolean = true,
     val status: DownloadStatus = DownloadStatus.PENDING,
     val progress: Double = 0.0,
     val speed: String? = null,

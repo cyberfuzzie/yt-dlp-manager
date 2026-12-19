@@ -5,6 +5,7 @@ A video download manager (YouTube, Twitch, etc.) with a **Kotlin/Ktor backend** 
 ## Features
 
 - 🎬 Video downloads from YouTube, Twitch and many other platforms
+- 🏷 Metadata and chapters embedded into the downloaded video by default (can be disabled per download)
 - 🗂 Configurable filename pattern (free text or presets)
 - 📁 Configurable base download directory
 - 📂 Optional relative target directory per download
@@ -21,6 +22,8 @@ A video download manager (YouTube, Twitch, etc.) with a **Kotlin/Ktor backend** 
 - **pnpm** (frontend package manager)
 - **yt-dlp** must be installed system-wide and available in `PATH` for local development. The backend
   Docker image already bundles it (see [Docker deployment](#docker-deployment)).
+- **ffmpeg** must be installed system-wide for format merging and for embedding metadata and chapters
+  into the downloaded videos. The backend Docker image already bundles it.
 
 ```bash
 # install yt-dlp with uv (do not use pip/pipx)
@@ -73,7 +76,7 @@ APP_DOWNLOAD_BASE_DIRECTORY=/downloads
 ## Usage
 
 1. **Add download**: enter one or more URLs (one per line), optionally specify a target directory relative to the base directory and a filename pattern (default, preset, or custom yt-dlp template)
-2. **Advanced options**: format selector and max. quality
+2. **Advanced options**: format selector, max. quality and whether to embed metadata and chapters into the video file (enabled by default)
 3. **Overview**: all downloads with status, progress, speed and ETA
 4. **Cancel**: running downloads can be cancelled; queued downloads (status **Pending**) can also be cancelled before they start
 5. **Retry**: failed downloads can be retried with the retry button; the original entry is re-queued and its state reset
@@ -167,6 +170,7 @@ The `DownloadService` builds yt-dlp commands dynamically:
 - `--output` is configurable — the user can choose from presets ("Default", "Video ID + Title", "Date + Title") or enter a free-text yt-dlp output template
 - `%(ext)s` is appended automatically when a custom pattern omits it, because yt-dlp requires the placeholder
 - progress parsing via `--progress-template`
+- metadata and chapters are embedded into the video file by default (`--embed-metadata`, plus `--embed-chapters` explicitly even though yt-dlp already implies it); the per-download `embedMetadata` flag disables both
 - retry policy via `--retries 20`, `--fragment-retries 20` and `--extractor-retries 5` (above yt-dlp's defaults)
 - format/quality options are passed through
 

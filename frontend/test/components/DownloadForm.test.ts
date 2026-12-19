@@ -63,6 +63,7 @@ describe('DownloadForm', () => {
 				format: 'bestvideo+bestaudio',
 				quality: '1080',
 				filenamePattern: undefined,
+				embedMetadata: true,
 			},
 		]);
 		expect(screen.queryByText('1 URL erkannt')).not.toBeInTheDocument();
@@ -121,6 +122,7 @@ describe('DownloadForm', () => {
 				format: undefined,
 				quality: undefined,
 				filenamePattern: '%(id)s %(title)s.%(ext)s',
+				embedMetadata: true,
 			},
 		]);
 	});
@@ -139,6 +141,7 @@ describe('DownloadForm', () => {
 				format: undefined,
 				quality: undefined,
 				filenamePattern: '%(upload_date>%Y-%m-%d)s %(title)s.%(ext)s',
+				embedMetadata: true,
 			},
 		]);
 	});
@@ -158,6 +161,7 @@ describe('DownloadForm', () => {
 				format: undefined,
 				quality: undefined,
 				filenamePattern: '%(title)s',
+				embedMetadata: true,
 			},
 		]);
 		expect(screen.getByLabelText('Dateinamen-Muster (für alle)')).toHaveValue('custom');
@@ -178,6 +182,7 @@ describe('DownloadForm', () => {
 				format: undefined,
 				quality: undefined,
 				filenamePattern: undefined,
+				embedMetadata: true,
 			},
 		]);
 	});
@@ -188,5 +193,43 @@ describe('DownloadForm', () => {
 		const select = screen.getByLabelText('Dateinamen-Muster (für alle)');
 		await fireEvent.change(select, { target: { value: 'custom' } });
 		expect(screen.getByLabelText('Eigenes yt-dlp-Muster')).toBeInTheDocument();
+	});
+
+	it('embeds metadata and chapters by default', async () => {
+		const onSubmit = vi.fn();
+		const { container } = render(DownloadForm, { props: { onSubmit } });
+		await fireEvent.input(screen.getByLabelText(urlsLabel), { target: { value: 'https://a.example\n' } });
+		await fireEvent.click(screen.getByText('Erweiterte Optionen'));
+		expect(screen.getByLabelText('Metadaten und Kapitel einbetten')).toBeChecked();
+		await fireEvent.submit(container.querySelector('form') as HTMLFormElement);
+		expect(onSubmit).toHaveBeenCalledWith([
+			{
+				url: 'https://a.example',
+				targetDirectory: undefined,
+				format: undefined,
+				quality: undefined,
+				filenamePattern: undefined,
+				embedMetadata: true,
+			},
+		]);
+	});
+
+	it('can disable metadata embedding per download', async () => {
+		const onSubmit = vi.fn();
+		const { container } = render(DownloadForm, { props: { onSubmit } });
+		await fireEvent.input(screen.getByLabelText(urlsLabel), { target: { value: 'https://a.example\n' } });
+		await fireEvent.click(screen.getByText('Erweiterte Optionen'));
+		await fireEvent.click(screen.getByLabelText('Metadaten und Kapitel einbetten'));
+		await fireEvent.submit(container.querySelector('form') as HTMLFormElement);
+		expect(onSubmit).toHaveBeenCalledWith([
+			{
+				url: 'https://a.example',
+				targetDirectory: undefined,
+				format: undefined,
+				quality: undefined,
+				filenamePattern: undefined,
+				embedMetadata: false,
+			},
+		]);
 	});
 });

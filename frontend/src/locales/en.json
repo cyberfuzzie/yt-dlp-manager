@@ -33,6 +33,8 @@
     "form.filenamePattern.customLabel": "Custom yt-dlp pattern",
     "form.filenamePattern.placeholder": "e.g. %(upload_date)s - %(title)s.%(ext)s",
     "form.filenamePattern.hint": "yt-dlp output template; %(ext)s is appended if missing",
+    "form.embedMetadata.label": "Embed metadata and chapters",
+    "form.embedMetadata.hint": "Write title, uploader, date and chapters into the video file (requires ffmpeg)",
 
     "status.pending": "Pending",
     "status.downloading": "Downloading",
@@ -49,6 +51,9 @@
     "downloadItem.formatLabel": "Format:",
     "downloadItem.qualityLabel": "Quality:",
     "downloadItem.filenamePatternLabel": "Filename pattern:",
+    "downloadItem.embedMetadataLabel": "Metadata/chapters:",
+    "downloadItem.embedMetadataEnabled": "Enabled",
+    "downloadItem.embedMetadataDisabled": "Disabled",
     "downloadItem.createdLabel": "Created:",
     "downloadItem.startedLabel": "Started:",
     "downloadItem.completedLabel": "Completed:",
